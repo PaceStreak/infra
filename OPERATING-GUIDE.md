@@ -116,9 +116,10 @@ pnpm wrangler secret put SMTP_PASSWORD  # the xsmtpsib-… key
 by everything (sign-up codes, reset codes, sign-in codes, nudges, digests).
 If they run out, codes stop until the next day, and the API still answers
 "we sent you a code" (sending is best-effort). Watch usage in Brevo's
-dashboard; the runbook has the symptoms. Pending in `api` (not live as of
-2026-11-30): per-account and per-recipient mail caps, and a share of the
-daily quota held back for sign-in codes.
+dashboard; the runbook has the symptoms. Since 2026-11-30 the API keeps
+its own daily count (`MAIL_DAILY_LIMIT` 300, `MAIL_DAILY_RESERVE` 60 held
+back for codes and security notices) and caps code requests per recipient
+and per account.
 
 ### 3.3 Switching to Cloudflare Email Service later
 
@@ -338,14 +339,20 @@ or every request fails silently.
    refused the account-scoped token. The copy is built in `d1_backup_new`
    and swapped in within one transaction, so a failed run leaves the
    previous night's copy in place.
-   - Secrets on `PaceStreak/api`: `CLOUDFLARE_API_TOKEN` (the account token
-     with D1 Edit), `CLOUDFLARE_ACCOUNT_ID`, `NEON_DATABASE_URL`. The D1
-     database id is in the workflow file.
+   - Secrets on `PaceStreak/api`: `CLOUDFLARE_API_TOKEN`,
+     `CLOUDFLARE_ACCOUNT_ID`, `NEON_DATABASE_URL`. The D1 database id is in
+     the workflow file. The token reads D1 but is refused writes (code 7500,
+     checked 2026-11-30).
    - A failed run shows only as a red run in `PaceStreak/api` → Actions;
-     nothing emails. GitHub also disables a scheduled workflow after 60 days
-     without activity in a public repository. Pending in `api` (not live as
-     of 2026-11-30): the workflow re-enabling itself on each run, and a
-     `GET /health/backup` freshness verdict for the status page.
+     nothing emails. GitHub disables a scheduled workflow after 60 days
+     without activity in a public repository, so since 2026-11-30 the
+     workflow re-enables itself on every run.
+   - After the copy the script records it in D1's `backup_runs`, which
+     `GET /health/backup` reads (`ok`, or 503 `stale` after 36 hours). With
+     the current read-only token that record is skipped with a workflow
+     warning and the endpoint answers `never_ran`, so the status page does
+     not watch it. Giving the token D1 Edit turns it on; add the monitor to
+     `status/.upptimerc.yml` then.
    - Check it: `psql "$NEON_DATABASE_URL" -c "select count(*) from d1_backup.users"`.
    - It is a copy for reading and restoring by hand, not a live database:
      columns are typed by SQLite affinity and no constraints are copied.

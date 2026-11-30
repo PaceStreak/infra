@@ -279,8 +279,13 @@ become a 500. Nothing alerts you, since the alert email shares the quota.
    Service ([OPERATING-GUIDE.md](./OPERATING-GUIDE.md) §3.3, needs Workers
    Paid) or a paid Brevo plan.
 
-Pending in `api`, not live as of 2026-11-30: per-account and per-recipient
-mail caps, and part of the daily quota reserved for sign-in codes.
+Since 2026-11-30 the API counts its own sends: `MAIL_DAILY_LIMIT` (300)
+with `MAIL_DAILY_RESERVE` (60) held back, so reminders, digests, backup
+emails and alerts stop at 240 a day and sign-in codes, resets and security
+notices can use the rest. Resend-verification, forgot-password and
+change-email are also capped at 5 an hour per recipient and 10 a day per
+account, on top of the per-IP limit, without saying whether an account
+exists.
 
 ## Sign-up and sign-in answer 503 "Verification is temporarily unavailable"
 
@@ -350,9 +355,10 @@ gh workflow run backup.yml -R PaceStreak/api      # take a copy now
 
 Replace a bad secret with `gh secret set NAME -R PaceStreak/api`, then check
 the copy as in [OPERATING-GUIDE.md](./OPERATING-GUIDE.md) §9. A failed run
-leaves the previous night's copy in place. Pending in `api`, not live as of
-2026-11-30: the workflow re-enabling itself on each run, and a
-`GET /health/backup` freshness verdict the status page can watch.
+leaves the previous night's copy in place. Since 2026-11-30 the workflow
+re-enables itself on every run. A run that ends with the warning "Backup
+copied, but not recorded for /health/backup" is a good copy: the token may
+read D1 but not write the `backup_runs` record (OPERATING-GUIDE.md §9).
 
 ## The docs site's CI is red, or docs.pacestreak.com is stale
 

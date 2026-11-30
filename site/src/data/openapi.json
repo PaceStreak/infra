@@ -132,6 +132,26 @@
         }
       }
     },
+    "/health/backup": {
+      "get": {
+        "operationId": "getHealthBackup",
+        "tags": [
+          "ops"
+        ],
+        "summary": "The nightly off-host copy (Neon), for the status page: ok, or 503 once it is older than 36 hours.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/passkeys": {
       "get": {
         "operationId": "getAuthPasskeys",
@@ -4797,6 +4817,51 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/workouts/import/{job_id}": {
+      "get": {
+        "operationId": "getWorkoutsImportByJobId",
+        "tags": [
+          "training"
+        ],
+        "summary": "Read /v1/workouts/import/{job_id}",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }
