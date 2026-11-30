@@ -53,7 +53,7 @@ export const repos: Repo[] = [
       "Push the submodules before the root, or the pins point at commits nobody can fetch.",
     ],
     files: { readme: true, agents: true },
-    verified: "2026-10-21",
+    verified: "2026-11-30",
   },
   {
     name: "web",
@@ -185,6 +185,7 @@ export const repos: Repo[] = [
       "Lint and format (Biome)",
       "Module boundaries",
       "Migrations match the schema",
+      "openapi.json is current",
       "Tests",
       "Ported test names (pytest parity)",
       "Bundle builds within budget",
@@ -198,7 +199,7 @@ export const repos: Repo[] = [
       "The earlier Python (FastAPI) service is kept on branch `old`.",
     ],
     files: { readme: true, agents: true },
-    verified: "2026-10-21",
+    verified: "2026-11-30",
   },
   {
     name: "status",
@@ -221,10 +222,10 @@ export const repos: Repo[] = [
     rules: [
       "`.upptimerc.yml` is the single source of truth; the workflows are generated from it, never edit them by hand.",
       "Set each monitor's `slug` explicitly, or renaming it orphans its history.",
-      "Monitors www, the apex, blog, app, the API's /health and /health/worker, and each TLS certificate.",
+      "Monitors www, the apex, blog, app, docs, the API's /health, /health/ready and /health/worker, the staging Worker's /health, and each production TLS certificate.",
     ],
-    files: { readme: true, agents: false },
-    verified: "2026-10-21",
+    files: { readme: true, agents: true },
+    verified: "2026-11-30",
   },
   {
     name: ".github",
@@ -245,7 +246,7 @@ export const repos: Repo[] = [
       "Workflow files cannot be pushed with GITHUB_TOKEN; use SSH.",
     ],
     files: { readme: false, agents: true },
-    verified: "2026-10-21",
+    verified: "2026-11-30",
   },
   {
     name: "infra",
@@ -265,7 +266,9 @@ export const repos: Repo[] = [
     ci: [
       "Site: Prettier, astro check, build, check-html.py",
       "markdownlint on the root documents",
-      "Freshness: every org repository is listed here, every live URL answers",
+      "Freshness: every org repository is listed here, every live URL answers, openapi.json matches api main (weekly)",
+      "Keepalive: the weekly run re-enables its own workflow",
+      "Dependabot: weekly npm and Actions updates",
     ],
     rules: [
       "Keep TOPOLOGY.md, RUNBOOK.md and DECISIONS.md true to what is live; check before writing.",
@@ -273,7 +276,7 @@ export const repos: Repo[] = [
       "No secret values, keys or tokens, ever.",
     ],
     files: { readme: true, agents: true },
-    verified: "2026-10-21",
+    verified: "2026-11-30",
   },
 ];
 
