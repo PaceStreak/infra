@@ -27,6 +27,8 @@ GitHub Actions secrets or Cloudflare, not in a file.
 - A credential accidentally committed. Report it privately and immediately; it
   must be rotated, not merely deleted, because git history preserves it
 - A DNS or certificate misconfiguration enabling takeover of a subdomain
+- Anything served by `docs.pacestreak.com`, which is built from `site/` in
+  this repository: it sits under the same cookie domain as the app
 
 ## Known and deliberate
 
@@ -34,6 +36,6 @@ GitHub Actions secrets or Cloudflare, not in a file.
   validate the domain for certificate issuance through Cloudflare's proxy. It
   also means the status page can survive a Cloudflare problem, which is the
   point of a status page.
-- **The auth cookie will be scoped to the whole registrable domain.** The
+- **The auth cookie is scoped to the whole registrable domain.** The
   frontend and API sit on different subdomains, so it has to be. The mitigation
   is that nothing untrusted is hosted under `pacestreak.com`.

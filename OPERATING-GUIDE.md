@@ -4,7 +4,7 @@ How PaceStreak runs since the move to Cloudflare Workers on 2026-10-19,
 and how to change the parts most likely to change: the plan, the mail
 transport, email on or off, and sign-in security.
 
-Last checked against the code on 2026-10-19. Where this guide and the
+Last checked against the code on 2026-11-30 (`api` `main` at `ae08e83`). Where this guide and the
 API's `README.md` disagree, the README wins; it lives next to the code.
 
 ---
@@ -13,8 +13,9 @@ API's `README.md` disagree, the README wins; it lives next to the code.
 
 | Piece | Where | How it deploys |
 | --- | --- | --- |
-| API | Cloudflare Worker `pacestreak-api`, custom domain `api.pacestreak.com` | `cd api && pnpm wrangler deploy --env=""` |
-| Database | D1 `pacestreak` (APAC), id `66803bc7-f7b4-40c7-ba13-e93c63753183` | `pnpm wrangler d1 migrations apply pacestreak --remote` before deploying |
+| API | Cloudflare Worker `pacestreak-api`, custom domain `api.pacestreak.com` | Workers Builds on push to `api` `main` (section 8); `pnpm wrangler deploy --env=""` by hand is the fallback |
+| Database | D1 `pacestreak` (APAC), id `66803bc7-f7b4-40c7-ba13-e93c63753183` | Migrations are applied by the same Workers Builds step, before the Worker deploys |
+| Staging | Worker `pacestreak-api-staging`, D1 `pacestreak-staging`, console mail, no crons | By hand, with `--env staging` (section 8) |
 | Background jobs | Cron triggers on the same Worker, plus queue `pacestreak-jobs` (dead letters in `pacestreak-jobs-dlq`) | Deployed with the Worker |
 | Files | R2 buckets `pacestreak-photos`, `pacestreak-staging` | Created once |
 | App | Cloudflare Pages `pacestreak-app`, `app.pacestreak.com` | Push to `app` `main` |
@@ -55,7 +56,7 @@ PaceStreak runs on **Free** today. What that means in practice:
    can hit the 50-query cap and fail; failed queue messages retry, then land
    in `pacestreak-jobs-dlq`. A single user will rarely hit it; many users will.
 3. **Daily request cap.** Hitting 100,000 requests stops the API until the
-   next UTC day.
+   next UTC day (error 1027; see the runbook).
 4. **Backups.** Only 7 days of Time Travel. The proposed `/privacy` text in
    `api/docs/rewrite/CUTOVER.md` says 30; change it to 7 if you publish it
    while still on Free.
@@ -113,8 +114,11 @@ pnpm wrangler secret put SMTP_PASSWORD  # the xsmtpsib-… key
 
 **Brevo's limits to remember:** 300 emails a day on the free plan, shared
 by everything (sign-up codes, reset codes, sign-in codes, nudges, digests).
-If they run out, codes stop until the next day. Watch usage in Brevo's
-dashboard.
+If they run out, codes stop until the next day, and the API still answers
+"we sent you a code" (sending is best-effort). Watch usage in Brevo's
+dashboard; the runbook has the symptoms. Pending in `api` (not live as of
+2026-11-30): per-account and per-recipient mail caps, and a share of the
+daily quota held back for sign-in codes.
 
 ### 3.3 Switching to Cloudflare Email Service later
 
@@ -281,18 +285,41 @@ in the app.
 
 ## 8. Deploying a change
 
+**Production: push to `api` `main`.** Workers Builds is connected to the
+repository: it runs `pnpm run build`, then
+`pnpm wrangler d1 migrations apply pacestreak --remote && pnpm wrangler deploy`,
+so migrations land before the code (the migration step was added on
+2026-10-21). CI (`ci.yml`) runs on the same push but does not gate the
+deploy, so run the checks before pushing:
+
 ```bash
 cd api
 pnpm install --frozen-lockfile
 pnpm -s typecheck && pnpm -s exec vitest run && pnpm -s build
-pnpm wrangler d1 migrations apply pacestreak --remote   # if migrations/ changed
-pnpm wrangler deploy --env=""
+git push origin main
+# then, once the build in Workers & Pages → pacestreak-api → Deployments is done:
 curl -s https://api.pacestreak.com/health/ready
+```
+
+**Fallback, by hand** (a failed build, or Workers Builds unavailable), from
+a clean `main`:
+
+```bash
+pnpm wrangler d1 migrations apply pacestreak --remote
+pnpm wrangler deploy --env=""
 ```
 
 Migrations go first and must stay backward compatible with the running
 version. `--env=""` targets production explicitly (the config also has a
 `staging` environment).
+
+**Staging is deployed by hand:**
+
+```bash
+pnpm wrangler d1 migrations apply pacestreak-staging --remote --env staging
+pnpm wrangler deploy --env staging
+curl -s https://pacestreak-api-staging.alzywelzy.workers.dev/health
+```
 
 The app deploys itself on push to `app` `main`. If the API's address ever
 changes, change `connect-src` in `app/public/_headers` in the same commit,
@@ -306,11 +333,19 @@ or every request fails silently.
    `cd api && pnpm wrangler d1 time-travel restore pacestreak --timestamp <ISO time>`.
 2. **Nightly copy in Neon:** `api/.github/workflows/backup.yml` runs at
    23:30 IST (or by hand: `gh workflow run backup.yml -R PaceStreak/api`).
-   It exports D1 and loads every table into Neon's `d1_backup` schema,
-   replacing the previous copy only if the whole load succeeds.
-   - Secrets on `PaceStreak/api`: `CLOUDFLARE_API_TOKEN` (Account → D1 →
-     **Edit**; Read is not enough for export), `CLOUDFLARE_ACCOUNT_ID`,
-     `NEON_DATABASE_URL`.
+   It reads every table through D1's REST **query** endpoint
+   (`scripts/backup-to-neon.py --api`), not the export endpoint, which
+   refused the account-scoped token. The copy is built in `d1_backup_new`
+   and swapped in within one transaction, so a failed run leaves the
+   previous night's copy in place.
+   - Secrets on `PaceStreak/api`: `CLOUDFLARE_API_TOKEN` (the account token
+     with D1 Edit), `CLOUDFLARE_ACCOUNT_ID`, `NEON_DATABASE_URL`. The D1
+     database id is in the workflow file.
+   - A failed run shows only as a red run in `PaceStreak/api` → Actions;
+     nothing emails. GitHub also disables a scheduled workflow after 60 days
+     without activity in a public repository. Pending in `api` (not live as
+     of 2026-11-30): the workflow re-enabling itself on each run, and a
+     `GET /health/backup` freshness verdict for the status page.
    - Check it: `psql "$NEON_DATABASE_URL" -c "select count(*) from d1_backup.users"`.
    - It is a copy for reading and restoring by hand, not a live database:
      columns are typed by SQLite affinity and no constraints are copied.

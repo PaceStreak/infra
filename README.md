@@ -19,7 +19,8 @@ Copyright (c) 2026 PaceStreak. Licensed under [AGPL-3.0](./LICENSE).
 | `blog.pacestreak.com` | Blog | [`blog`](https://github.com/PaceStreak/blog) | Cloudflare Pages |
 | `status.pacestreak.com` | Public status page | [`status`](https://github.com/PaceStreak/status) | GitHub Pages |
 | `app.pacestreak.com` | The product | [`app`](https://github.com/PaceStreak/app) | Cloudflare Pages (`pacestreak-app`) |
-| `api.pacestreak.com` | Backend: TypeScript (Hono) Worker | [`api`](https://github.com/PaceStreak/api) | Cloudflare Workers (**Free** plan, `pacestreak-api`): D1, R2, Queues, cron triggers; deployed **by hand** with `wrangler` |
+| `docs.pacestreak.com` | These documents as a website | [`infra`](https://github.com/PaceStreak/infra) `site/` | Cloudflare Pages (`pacestreak-docs`) |
+| `api.pacestreak.com` | Backend: TypeScript (Hono) Worker | [`api`](https://github.com/PaceStreak/api) | Cloudflare Workers (**Free** plan, `pacestreak-api`): D1, R2, Queues, cron triggers; Workers Builds deploys on push to `main`, migrations first (a hand `wrangler deploy` is the fallback, and how staging is deployed) |
 
 Mail has two senders. **Zoho** receives and sends `hello@` (`MX`, SPF, DKIM
 `zmail._domainkey`); **Brevo** sends the app's mail over SMTP from the API Worker (DKIM
@@ -57,8 +58,9 @@ Four things account for most of the surprises here:
 1. **A proxied DNS record with nothing behind it returns `522`, which is worse
    than no record at all.** Before, the hostname does not exist; after, it
    serves a Cloudflare error page that reads as "this product is broken". This
-   is why `app` and `api` got their records by attaching a custom domain to a
-   deployment and from the host's custom-domain setup, never by hand.
+   is why `app`, `docs` and `api` got their records by attaching a custom
+   domain to a running deployment (a Pages project, or the Worker's
+   `custom_domain` route on `wrangler deploy`), never by hand.
 2. **Cloudflare Pages issues a separate certificate per custom domain.** The
    apex and `www` certificates have different SAN lists and different expiry
    dates. One check cannot cover both, which is why the status page monitors
@@ -74,14 +76,19 @@ Each is expanded in the runbook with the symptom that led to it.
 ## Why not Terraform yet
 
 Terraform for Cloudflare is worth it when there are enough resources that
-drift becomes invisible. Right now there are three Pages projects, one
+drift becomes invisible. Right now there are four Pages projects, one
 Worker (declared in `api/wrangler.jsonc`, with a staging copy), about fifteen
 DNS records and one redirect rule: still small enough
 that a written record is honest and an unapplied `.tf` file would be a lie
 waiting to happen.
 
-The trigger to change this: **a second environment**, or the first time
-something is changed in the dashboard and nobody can say when or why.
+The first trigger, a second environment, has fired: the API has had a
+staging Worker since 2026-10-20. It did not tip the balance, because staging
+is declared in `api/wrangler.jsonc` next to production, not in the dashboard,
+so the drift Terraform would catch is not there. The trigger now is the first
+change made in the dashboard that nobody can date or explain, or a second
+environment for the Pages sites or DNS. See
+[DECISIONS.md](./DECISIONS.md#documentation-over-terraform-for-now).
 
 <!-- where-everything-lives:start -->
 ## Where everything lives

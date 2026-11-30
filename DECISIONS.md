@@ -75,14 +75,24 @@ claimed truthfully on the public site.
 
 ## Documentation over Terraform, for now
 
-**Date:** 2026-08-28 · **Status:** decided, revisit on trigger
+**Date:** 2026-08-28 · **Status:** decided, revisit on trigger (restated 2026-11-30)
 
 **Why:** two Pages projects, nine DNS records and one redirect rule. A `.tf`
 file that is never applied is worse than a written record, because it looks
 authoritative while drifting.
 
-**Trigger to revisit:** a second environment, or the first time a change is made
-in the dashboard that nobody can date or explain.
+**Trigger to revisit (as written in August):** a second environment, or the
+first time a change is made in the dashboard that nobody can date or explain.
+
+**2026-11-30: the first trigger fired and was weighed.** The API has had a
+staging Worker since 2026-10-20, and there are now four Pages projects. That
+second environment lives in `api/wrangler.jsonc`, next to production, and
+`wrangler deploy` applies it: it is already configuration as code, so it adds
+no dashboard drift for Terraform to catch. What stays dashboard-only (DNS, the
+redirect rule, Pages settings) is still about fifteen records that change a
+few times a year. Decision unchanged. **Restated trigger:** the first
+dashboard change nobody can date or explain, a second environment for the
+Pages sites or DNS, or a second person making changes in the dashboard.
 
 ---
 
@@ -380,20 +390,32 @@ never `'unsafe-inline'`. The hash is computed after each build and written into
 `dist/_headers`; `check-html.py` fails the build on a missing hash, so it
 cannot drift into an unstyled production page.
 
-## Only `status` and `.github` are public
+## Every repository is public again
 
-Since 2026-10-17 every repository except `status` and `.github` (which have to
-be public) is private again, because the API is being rewritten and the user
-no longer wants the code published. The `api` worker tick will exhaust the free
-private Actions minutes until the rewrite replaces it. The rationale below is
-from 2 to 17 October, when all eight were public.
+**Decided 20 October 2026. Status: implemented.** All eight repositories in
+the organisation are public: `web`, `blog`, `app`, `api` and `infra` under
+AGPL-3.0, `status` and `.github` under MIT, and the root `pacestreak`
+(notes and submodule pins) with no licence file. Checked with
+`gh repo list PaceStreak` on 2026-11-30.
 
-Since 2026-10-02 all eight repositories were public under AGPL-3.0. A product
+**History:** public from 2026-10-02; private again from 2026-10-17 except
+`status` and `.github` (which have to be public), because the API was being
+rewritten and the owner no longer wanted the code published; public again
+from 2026-10-20 at the owner's request.
+Every history was scanned for tokens, SMTP/API keys, database URLs and private
+keys before and after; none were found.
+
+**Consequence:** never commit a secret. Keys live in Worker secrets, GitHub
+Actions secrets and gitignored `.env`/`.dev.vars` files only. A scheduled
+workflow in a public repository is disabled by GitHub after 60 days without
+activity, which is why scheduled workflows re-enable themselves (`infra`'s
+`site.yml` does; `api`'s is pending).
+
+**Why public (the rationale from 2 October, still the reason):** a product
 holding weight, food, mood and habit data should let people check the claims
-made about it against the code. Before the switch every history was scanned
-for secrets (none: credentials only ever lived in environment variables and
-Actions secrets). `SECURITY.md` stays duplicated per repository so the policy
-travels with a fork.
+made about it against the code. Credentials only ever lived in environment
+variables and secrets, which is why the scans found none. `SECURITY.md` stays
+duplicated per repository so the policy travels with a fork.
 
 ## Crash reports are self-hosted and anonymous
 

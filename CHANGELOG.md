@@ -5,6 +5,30 @@ Changes to infrastructure, and to the documentation of it.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Dated rather than versioned — infrastructure is continuously deployed.
 
+## 2026-11-30
+
+### Added
+
+- `docs.pacestreak.com` (Pages project `pacestreak-docs`) in `TOPOLOGY.md`:
+  its DNS record, its Pages project and its certificate.
+- Five runbook entries for failures the Free-plan setup makes likely: Brevo's
+  daily quota, Turnstile siteverify failing, the 100,000-requests-a-day cap
+  (error 1027), the nightly Neon backup stopping, and the docs site's CI.
+- Dependabot for `site/` and the pinned Actions; the scheduled `site.yml` run
+  re-enables its own workflow.
+
+### Changed
+
+- `README.md` and `OPERATING-GUIDE.md`: production `api` deploys through
+  Workers Builds on push to `main`; a hand deploy is the fallback, and staging
+  is deployed by hand. The nightly backup reads D1 through its query API, not
+  the export endpoint.
+- `DECISIONS.md`: every repository is public again since 2026-10-20 (the
+  "only `status` and `.github`" record is replaced), and the Terraform trigger
+  is restated now that staging exists.
+- `site/` dependencies: astro 7.4.13, markdownlint-cli2 0.24.2, KaTeX pinned
+  to 0.18.11, clearing the open Dependabot alerts.
+
 ## 2026-10-21
 
 ### Changed

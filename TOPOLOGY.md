@@ -11,6 +11,7 @@ Zone: **`pacestreak.com`**, on Cloudflare (free plan). Nameservers
 | `www` | CNAME | `pacestreak.pages.dev` | Proxied | Canonical public site. |
 | `blog` | CNAME | `pacestreak-blog.pages.dev` | Proxied | Blog. |
 | `app` | CNAME | `pacestreak-app.pages.dev` | Proxied | The product. Written by attaching the custom domain to the Pages project, not by hand. |
+| `docs` | CNAME | `pacestreak-docs.pages.dev` | Proxied | These documents as a website (`infra/site`). Written by attaching the custom domain to the Pages project, not by hand. |
 | `api` | Workers custom domain | `pacestreak-api` Worker | Proxied | Created by `wrangler deploy` from the `custom_domain` route in `api/wrangler.jsonc`; never create it by hand. |
 | `status` | CNAME | `pacestreak.github.io` | **DNS only** | GitHub Pages must validate the domain to issue its certificate; it cannot do that through Cloudflare's proxy. |
 | `pacestreak.com` | MX ×3 | `mx.zoho.in`, `mx2`, `mx3` | DNS only | Mail. |
@@ -72,11 +73,13 @@ Pages project that does not recognise `pacestreak.com` as a custom domain.
 | `pacestreak-web` | `PaceStreak/web` | apex + `www` | `main` | `npm run build` | `dist` |
 | `pacestreak-blog` | `PaceStreak/blog` | `blog` | `main` | `npm run build` | `dist` |
 | `pacestreak-app` | `PaceStreak/app` | `app` | `main` | `npm run build` | `dist` |
+| `pacestreak-docs` | `PaceStreak/infra` (root `site`) | `docs` | `main` | `npm run build` | `dist` |
 
-All three are **Git-connected**, so a push to `main` deploys and a push to any
+All four are **Git-connected**, so a push to `main` deploys and a push to any
 other branch gets a preview at `<branch>.pacestreak-<repo>.pages.dev`. None
 needs a Cloudflare API token. Build commands were confirmed from the Pages API
-on 2026-10-02; `web`'s build runs a post-build step
+on 2026-10-02, before the docs project existed (its settings are in
+[AGENTS.md](./AGENTS.md#the-docs-site-site)); `web`'s build runs a post-build step
 (`scripts/csp-style-hashes.mjs`), so the command must stay `npm run build`, not
 `astro build`.
 
@@ -99,8 +102,10 @@ the runbook.
 
 ### Naming
 
-**The convention is `pacestreak-<repo>`**, and both live projects follow it:
-`pacestreak-web` and `pacestreak-blog`.
+**The convention is `pacestreak-<repo>`**, and `pacestreak-web`,
+`pacestreak-blog` and `pacestreak-app` follow it. The docs site is the one
+exception: it is `pacestreak-docs`, named for the hostname it serves rather
+than for `infra`, whose `site/` folder it builds.
 
 **A Pages project CAN be renamed, from the dashboard.** This is worth stating
 plainly because the CLI implies otherwise — `wrangler pages project` offers only
@@ -125,8 +130,9 @@ Since 19 October 2026 the API is the `pacestreak-api` Cloudflare Worker
 first). It uses D1 `pacestreak` (location hint `apac`), R2 buckets
 `pacestreak-photos` and `pacestreak-staging`, the queue `pacestreak-jobs` with
 dead-letter queue `pacestreak-jobs-dlq`, and three cron triggers. The DLQ has a
-consumer in the same Worker that records each dead letter for the hourly
-`error_alerts` email. Mail is still Brevo SMTP (`MAILER=smtp`). All of it is
+consumer in the same Worker that records each dead letter as a crash group,
+which the hourly `error_alerts` email reports alongside the app's own crash
+reports. Mail is still Brevo, over its SMTP relay (`MAILER=smtp`, `smtp-relay.brevo.com:587`); the `brevo` HTTP-API transport exists in the code but is not selected. All of it is
 declared in `api/wrangler.jsonc`.
 
 The hostname is a Workers **custom domain**: `wrangler deploy` created the
@@ -181,6 +187,7 @@ nothing returns `522`, which reads as a broken product.
 | `www.pacestreak.com` | Google Trust Services | Pages-issued, **separate** cert |
 | `blog.pacestreak.com` | Google Trust Services | Pages-issued |
 | `app.pacestreak.com` | Google Trust Services | Pages-issued |
+| `docs.pacestreak.com` | Google Trust Services | Pages-issued (SAN `docs.pacestreak.com` only, checked 2026-11-30) |
 | `api.pacestreak.com` | Google Trust Services | Cloudflare edge certificate, issued automatically for the Workers custom domain |
 | `status.pacestreak.com` | Let's Encrypt | GitHub Pages, HTTPS enforced |
 

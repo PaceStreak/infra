@@ -74,7 +74,13 @@ npm run sync:openapi        # refresh the vendored src/data/openapi.json from ap
   `openapi.json`. Never edit it by hand: `npm run sync:openapi` and commit.
   `npm run freshness` fails when it drifts from api main.
 - `.github/workflows/site.yml` must be pushed over SSH (`GITHUB_TOKEN` cannot
-  write workflows).
+  write workflows). Its scheduled run re-enables the workflow (the
+  `keepalive` job), because GitHub disables scheduled workflows in a public
+  repository after 60 days without activity; keep that job.
+- Dependabot (`.github/dependabot.yml`) opens weekly PRs for `site/` npm
+  packages and the pinned Actions. KaTeX is held at a fixed minor by an npm
+  `overrides` entry in `site/package.json`; drop it once
+  `micromark-extension-math` accepts a KaTeX release without the advisory.
 
 ## Commits
 
