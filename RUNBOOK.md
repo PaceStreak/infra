@@ -1,6 +1,9 @@
 # Runbook
 
-Ordered by how often each has actually happened here, not by severity.
+Ordered by how often each has actually happened here, not by severity. The
+five entries just before "Verifying everything at once" have not happened
+yet: they are the failures the Free-plan setup makes likely, written down on
+2026-11-30 before anyone has to work them out under pressure.
 
 Check **<https://status.pacestreak.com>** first. If a monitor is already red,
 what you are seeing is probably a symptom rather than a separate fault.
@@ -251,13 +254,139 @@ into HTML at the edge. Our CSP blocks it, correctly.
 Web Analytics off in the dashboard, was done on 2026-10-02; if the error
 returns, check whether someone switched it back on.
 
+## Codes and reset emails stopped arriving (Brevo's daily quota)
+
+**Symptom:** sign-up, sign-in and reset screens say a code was sent, but none
+arrives, for any address, typically from some point in the day onwards. The
+API answers normally and the status page is green.
+
+**Cause:** Brevo's free plan sends 300 emails a day, shared by sign-in and
+sign-up codes, resets, reminders, digests and the hourly error-alert email.
+Past the quota Brevo refuses each message. Sending is best-effort by design:
+the mailer logs `failed to send email` and returns, and the handler still
+answers success, because its writes are committed and a mail outage must not
+become a 500. Nothing alerts you, since the alert email shares the quota.
+
+**Fix:**
+
+1. Confirm it: Brevo → Transactional → Logs and the plan's daily usage, and
+   `cd api && pnpm wrangler tail pacestreak-api --format pretty` while you
+   request a code (a failure reads `smtp <step> answered <code>`).
+2. Meanwhile, trusted devices skip the email code, an authenticator app
+   replaces it, and recovery codes work in place of any code.
+3. Find what spent the quota in Brevo's logs (a digest run, a loop, someone
+   hammering resend) and fix that. For more headroom: Cloudflare Email
+   Service ([OPERATING-GUIDE.md](./OPERATING-GUIDE.md) §3.3, needs Workers
+   Paid) or a paid Brevo plan.
+
+Pending in `api`, not live as of 2026-11-30: per-account and per-recipient
+mail caps, and part of the daily quota reserved for sign-in codes.
+
+## Sign-up and sign-in answer 503 "Verification is temporarily unavailable"
+
+**Symptom:** signup, login, forgot-password, resend-verification and recover
+fail with **503** `Verification is temporarily unavailable`; signed-in use is
+fine. A variant: every attempt fails with **400** `Verification failed,
+please try again`.
+
+**Cause:** those five endpoints check the Turnstile token with Cloudflare's
+siteverify (`src/lib/turnstile.ts`). A network error, a timeout (4 s), a 5xx
+or a garbled answer is retried once, then fails closed with 503, never a pass.
+A 400 for everyone means siteverify answers but rejects every token: usually
+`TURNSTILE_SECRET_KEY` on the Worker and the site key in the app belong to
+different widgets, or the secret was rotated on one side only.
+
+**Fix:** for a 503, check <https://www.cloudflarestatus.com> for Turnstile and
+`wrangler tail` for the failing fetch; it clears when siteverify does. For a
+400, test the secret as in [OPERATING-GUIDE.md](./OPERATING-GUIDE.md) §5 and
+set the right one with `pnpm wrangler secret put TURNSTILE_SECRET_KEY`.
+**Do not delete the secret to get people in:** production refuses to start
+without it (every request becomes a 500), and Turnstile is what keeps these
+endpoints from emptying the Brevo quota.
+
+## Every API request fails with error 1027 (the daily request cap)
+
+**Symptom:** `api.pacestreak.com` answers a Cloudflare error page, `error
+code: 1027`, on every path, `/health` included; the app shows every screen
+as failing. `www`, `blog`, `docs` and the app's shell (static Pages) still
+load.
+
+**Cause:** the Workers Free plan allows 100,000 requests a day **per
+account**, shared by `pacestreak-api` and `pacestreak-api-staging`. Past it
+the Worker is not run until the count resets at 00:00 UTC. With no users yet,
+reaching it means a loop (a client retrying without backoff, a job requeuing
+itself) or someone hammering the API.
+
+**Fix:**
+
+1. Workers & Pages → `pacestreak-api` → Metrics shows when requests climbed;
+   Workers Logs, filtered by path and client, shows who.
+2. Stop the source: fix and deploy the loop, or block the abuser with a WAF
+   custom rule on `api.pacestreak.com`.
+3. If it can't wait for 00:00 UTC, moving to Workers Paid
+   ([OPERATING-GUIDE.md](./OPERATING-GUIDE.md) §2) lifts the cap at once.
+
+## The nightly Neon backup stopped
+
+**Symptom:** in `PaceStreak/api` → Actions, "Backup D1 to Neon" has red runs,
+or no runs at all for days and a banner saying the scheduled workflow is
+disabled.
+
+**Cause:** a red run is usually credentials: `CLOUDFLARE_API_TOKEN` expired or
+rotated (the D1 query API answers 401 or 403), or `NEON_DATABASE_URL` changed.
+No runs at all is GitHub's rule that a scheduled workflow in a public
+repository is disabled after 60 days without repository activity. Either
+way nothing emails; the backup just gets older, and D1 Time Travel only
+covers 7 days.
+
+**Fix:**
+
+```bash
+gh run list -R PaceStreak/api --workflow backup.yml --limit 5
+gh run view <run-id> -R PaceStreak/api --log-failed
+gh workflow enable backup.yml -R PaceStreak/api   # if it was disabled
+gh workflow run backup.yml -R PaceStreak/api      # take a copy now
+```
+
+Replace a bad secret with `gh secret set NAME -R PaceStreak/api`, then check
+the copy as in [OPERATING-GUIDE.md](./OPERATING-GUIDE.md) §9. A failed run
+leaves the previous night's copy in place. Pending in `api`, not live as of
+2026-11-30: the workflow re-enabling itself on each run, and a
+`GET /health/backup` freshness verdict the status page can watch.
+
+## The docs site's CI is red, or docs.pacestreak.com is stale
+
+**Symptom:** `PaceStreak/infra` → Actions → Site fails, on a push or on the
+Monday freshness run; or a pushed change doesn't appear on
+`docs.pacestreak.com`.
+
+**Cause and fix**, by job:
+
+- **Build:** a cross-document link or `#anchor` that no longer exists
+  (renaming a heading breaks every link to it), an unreadable "DNS records"
+  table in `TOPOLOGY.md`, or `check-html.py` finding an inline style or
+  script. Reproduce with `cd site && npm ci && npm run verify`.
+- **Lint markdown:** `npm run lint:md` in `site/` shows the line.
+- **Freshness:** the organisation gained or lost a repository (update
+  `site/src/data/repos.ts`); a live URL stopped answering (check the status
+  page first); or `site/src/data/openapi.json` drifted from `api` `main`,
+  which every new API route causes: `npm run sync:openapi` and commit. An
+  entry not re-verified for 60 days only warns.
+- **Stale site, CI green:** the `pacestreak-docs` Pages build failed or is
+  still running; Workers & Pages → `pacestreak-docs` → Deployments has the
+  log. The previous deployment keeps serving meanwhile.
+
+The Monday run re-enables its own workflow, so GitHub's 60-day rule for
+scheduled workflows can't switch the freshness check off.
+
 ## Verifying everything at once
 
 ```bash
 for u in https://pacestreak.com https://www.pacestreak.com \
          https://blog.pacestreak.com https://status.pacestreak.com \
+         https://docs.pacestreak.com \
          https://app.pacestreak.com/habits https://api.pacestreak.com/v1/library \
-         https://api.pacestreak.com/health/worker; do
+         https://api.pacestreak.com/health/ready https://api.pacestreak.com/health/worker; do
   printf '%-40s %s\n' "$u" "$(curl -sS -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "$u")"
 done
 ```
