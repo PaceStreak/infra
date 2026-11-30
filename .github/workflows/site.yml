@@ -105,3 +105,19 @@ jobs:
         run: node scripts/check-freshness.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+
+  keepalive:
+    # GitHub disables a scheduled workflow in a public repository after 60
+    # days without activity, silently: the weekly freshness check would just
+    # stop. Re-enabling it on every scheduled run keeps it registered.
+    name: Keep the schedule enabled
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/site.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
