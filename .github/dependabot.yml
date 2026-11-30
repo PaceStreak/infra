@@ -1,0 +1,26 @@
+# Weekly update PRs for the docs site's npm packages and the pinned Actions.
+# Security alerts open their own PRs whatever the schedule. CI (site.yml) must
+# pass before anything merges; nothing here deploys on its own.
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      site:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build(site)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
