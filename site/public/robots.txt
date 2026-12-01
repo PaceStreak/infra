@@ -1,3 +1,7 @@
 # Internal operations documentation: public, but not for search engines.
+# Cloudflare's managed robots.txt puts "User-agent: * / Allow: /" above this
+# file, and on a tie the less restrictive rule wins, so "Disallow: /" alone
+# was cancelled. "Disallow: /*" is the longer rule and takes precedence.
 User-agent: *
 Disallow: /
+Disallow: /*
