@@ -110,11 +110,11 @@ export const repos: Repo[] = [
     rules: [
       "A post is one Markdown file in `src/content/blog/`; frontmatter is validated.",
       "Write posts from the code, not from memory: every repository is public.",
-      "`style-src` allows 'unsafe-inline' for Shiki; `script-src` stays 'self'.",
+      "CSP `default-src 'self'` with no 'unsafe-inline': Shiki colours become classes, and each inlined stylesheet is allowed by hash.",
       "`404.html` must exist in dist; CI asserts it.",
     ],
     files: { readme: true, agents: true },
-    verified: "2026-10-21",
+    verified: "2026-12-01",
   },
   {
     name: "app",
@@ -160,7 +160,7 @@ export const repos: Repo[] = [
     slug: "api",
     title: "API",
     summary:
-      "The backend at api.pacestreak.com: 272 routes under /v1, a scheduler and a job queue, in one Cloudflare Worker on the Workers Free plan.",
+      "The backend at api.pacestreak.com: the /v1 routes the app calls, a scheduler and a job queue, in one Cloudflare Worker on the Workers Free plan.",
     url: "https://api.pacestreak.com/health",
     stack: [
       "TypeScript 7",
@@ -199,7 +199,7 @@ export const repos: Repo[] = [
       "The earlier Python (FastAPI) service is kept on branch `old`.",
     ],
     files: { readme: true, agents: true },
-    verified: "2026-11-30",
+    verified: "2026-12-01",
   },
   {
     name: "status",

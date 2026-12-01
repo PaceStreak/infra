@@ -2,6 +2,7 @@
 import Page from "../components/Page.astro";
 import { architectureSvg } from "../lib/architecture";
 import { repos } from "../data/repos";
+import { operations } from "../lib/openapi";
 
 const headings = [
   { depth: 2, id: "architecture", text: "Architecture" },
@@ -11,6 +12,9 @@ const headings = [
   { depth: 2, id: "status", text: "Status and monitoring" },
 ];
 const live = repos.filter((r) => r.url && r.live !== false);
+// Counted from the vendored openapi.json, which `npm run freshness` keeps equal
+// to api main, so the number cannot drift the way a typed one did.
+const v1Routes = operations.filter((o) => o.path.startsWith("/v1/")).length;
 ---
 
 <Page
@@ -56,7 +60,7 @@ const live = repos.filter((r) => r.url && r.live !== false);
         <code>SameSite=Lax</code>), with CORS naming the app's origin explicitly.
       </li>
       <li>
-        <strong>The Worker.</strong> TypeScript and Hono, about 265 routes under{" "}
+        <strong>The Worker.</strong> TypeScript and Hono, {v1Routes} routes under{" "}
         <code>/v1</code>, with D1 for data, R2 for photos, a queue with a dead-letter
         queue for jobs, and three cron triggers.
       </li>
