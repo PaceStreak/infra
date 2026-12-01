@@ -206,8 +206,9 @@ none allows inline scripts.
 | Site | `style-src` | `connect-src` | Notes |
 | --- | --- | --- | --- |
 | `www` | `'self'` plus the SHA-256 of its one inline stylesheet | `'self'` | The CSS is inlined for first paint; the hash is computed after each build and written into `dist/_headers`. `check-html.py` fails the build if a `<style>` block's hash is missing. |
-| `blog` | `'self' 'unsafe-inline'` | `'self'` | Shiki colours code with `style` attributes. Scripts stay `'self'`. |
-| `app` | `'self'` | `'self'`, the API, Turnstile, the R2 bucket | Turnstile (`challenges.cloudflare.com`) is the one third-party script, on auth forms only. |
+| `blog` | `'self'` plus the SHA-256 of each inline stylesheet | `'self'` | Same as `www`, over every page in `posts/`, `tags/`, `category/` and `page/`. Shiki's colours become classes served from `/code.css`, so no `style` attribute ships. |
+| `docs` | `'self'` | `'self'` | No inline CSS at all: stylesheets are files and Shiki's colours are classes in `/code.css`. |
+| `app` | `'self'` | `'self'`, the API, Turnstile | Turnstile (`challenges.cloudflare.com`) is the one third-party script, on auth forms only. Photos go through the API, so R2 is not named. |
 
 An inlined script or a `data:` URI is blocked by the browser **silently**,
 which is why the sites run `check-html.py` in CI and Vite/Astro build with
@@ -221,9 +222,10 @@ blocks it, so it collected nothing and logged a console error on every page,
 costing Lighthouse Best Practices points. Page routes now send
 `no-transform`, which stops the edge rewriting the HTML. Scoped to page routes
 (`/`, `/:page`, `/posts/:slug` …) so it never merges with the immutable
-`/_astro/*` and `/assets/*` rules; a more specific rule wins for the same
-header. Web Analytics was switched off in the dashboard on 2026-10-02; the
-header stays as a guard against any edge rewrite.
+`/_astro/*` and `/assets/*` rules: when two `_headers` rules set the same
+header, Pages joins the values with a comma rather than letting the more
+specific rule win. Web Analytics was switched off in the dashboard on
+2026-10-02; the header stays as a guard against any edge rewrite.
 
 ### Files for agents
 
