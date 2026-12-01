@@ -1,4 +1,7 @@
 /*
+  # HTTPS only for a year once seen; no includeSubDomains or preload, so no other
+  # host under pacestreak.com is bound by it.
+  Strict-Transport-Security: max-age=31536000
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Robots-Tag: noindex, nofollow
   X-Content-Type-Options: nosniff
