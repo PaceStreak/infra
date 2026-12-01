@@ -14,9 +14,11 @@ on:
     - cron: "17 4 * * 1" # Mondays 04:17 UTC
   workflow_dispatch:
 
+# The weekly and manual runs get their own group: a push to main landing
+# mid-run used to cancel the freshness check, which then didn't run that week.
 concurrency:
-  group: site-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  group: site-${{ github.event_name == 'schedule' && 'schedule' || github.event_name == 'workflow_dispatch' && 'manual' || github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
