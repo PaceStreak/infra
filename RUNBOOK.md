@@ -70,6 +70,33 @@ silently dead.
 
 ---
 
+## A file's Cache-Control isn't what `_headers` says
+
+**Symptom:** `curl -sI https://app.pacestreak.com/sw.js` shows
+`cache-control: max-age=14400, no-transform` although `app/public/_headers`
+sets `no-cache, no-transform`. `robots.txt` and the icons show the same on
+app, and `www`'s `robots.txt` shows `public, max-age=14400, must-revalidate`.
+
+**Cause:** the zone's **Browser Cache TTL** (Caching > Configuration) is
+4 hours. On file types Cloudflare caches by default (`.js`, `.txt`, `.png`),
+it raises a shorter or `no-cache` browser lifetime to 14,400 seconds. HTML
+and the web manifest aren't cached by default, so they keep their headers.
+The Pages origin is right: `https://<deployment>.pacestreak-app.pages.dev/sw.js`
+sends `no-cache`. Found on 2026-12-03; it predates that night's deploys.
+
+**Impact:** small. Browsers skip the HTTP cache when they check the
+top-level service worker for an update (`updateViaCache: 'imports'` by
+default), so a new app build still reaches people promptly. The header
+still contradicts the `_headers` comment, and anything that honours
+`max-age` (a proxy, `importScripts`) can hold the old file for four hours.
+
+**Fix (owner, dashboard):** set Browser Cache TTL to **Respect Existing
+Headers**, or add a Cache Rule for `app.pacestreak.com/sw.js` with Browser
+TTL "Respect origin". Then check `curl -sI https://app.pacestreak.com/sw.js`
+shows `no-cache, no-transform`, purging `/sw.js` if it doesn't.
+
+---
+
 ## Upptime workflows fail with a 403
 
 **Symptom:** in `PaceStreak/status`, Actions fail with
