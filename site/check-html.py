@@ -13,7 +13,10 @@ sound, so it looks fine in `astro dev` and is broken in production. Hence:
   - no resource loaded from another origin (src=, <link href=>, srcset=);
   - no data: URI outside images (img-src allows data:, nothing else does);
   - every Shiki class used in a page is defined in code.css;
-  - 404.html, robots.txt (Disallow: /), _headers, code.css, search.json exist.
+  - 404.html, robots.txt (Disallow: /), _headers, code.css, search.json exist;
+  - every page route has a `Cache-Control: ... no-transform` rule in _headers.
+    A `:name` placeholder matches one path segment only, so a new nested
+    route (/api/:tag) needs its own rule, or the edge may rewrite its HTML.
 
 Also kept from the blog: Astro collapsing whitespace between text and an
 inline tag ("Write tohello@…"), checked outside rendered Markdown.
@@ -86,6 +89,31 @@ def check(path: pathlib.Path, root: pathlib.Path, shiki_defined: set[str]) -> li
     return problems
 
 
+def header_rules(text: str) -> list[tuple[re.Pattern[str], str]]:
+    """(URL pattern, its header lines) for each rule in a Pages _headers file. As
+    Pages matches: a `:name` placeholder is one path segment, `*` is anything."""
+    rules: list[tuple[re.Pattern[str], str]] = []
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line[0].isspace():
+            parts = [
+                "[^/]+" if part.startswith(":") else ".*" if part == "*" else re.escape(part)
+                for part in re.split(r"(:[A-Za-z]\w*|\*)", line.strip())
+                if part
+            ]
+            rules.append((re.compile("".join(parts)), ""))
+        elif rules:
+            rules[-1] = (rules[-1][0], rules[-1][1] + line.strip() + "\n")
+    return rules
+
+
+def route(page: pathlib.Path, root: pathlib.Path) -> str:
+    """The path Pages serves a built page at (format "file", no trailing slash)."""
+    rel = page.relative_to(root).as_posix().removesuffix(".html")
+    return "/" if rel == "index" else "/" + rel.removesuffix("/index")
+
+
 def main() -> int:
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
     problems: list[str] = []
@@ -122,6 +150,18 @@ def main() -> int:
         problems.append(f"no HTML found in {root}")
     for page in pages:
         problems.extend(check(page, root, shiki_defined))
+
+    if headers.is_file():
+        rules = header_rules(headers.read_text())
+        for page in pages:
+            if page.name == "404.html":
+                continue  # served at whatever path was asked for
+            path = route(page, root)
+            if not any(
+                pattern.fullmatch(path) and re.search(r"(?im)^Cache-Control:.*\bno-transform\b", lines)
+                for pattern, lines in rules
+            ):
+                problems.append(f"_headers: no `Cache-Control: ... no-transform` rule matches {path}")
 
     for p in problems:
         print(f"  {p}", file=sys.stderr)

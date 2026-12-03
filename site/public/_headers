@@ -21,10 +21,14 @@
 
 # Page routes, and the files beside them, only, so no-transform never merges
 # with the immutable rule above. no-transform stops the edge rewriting HTML
-# (Web Analytics once injected a beacon the CSP then blocked).
+# (Web Analytics once injected a beacon the CSP then blocked). A :name matches
+# one path segment, so each nested route needs its own line; check-html.py
+# fails the build on a page no rule covers.
 /
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /:page
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /repos/:slug
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/api/:tag
   Cache-Control: public, max-age=0, must-revalidate, no-transform
